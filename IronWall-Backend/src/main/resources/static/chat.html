@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Chat Test Client</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.2/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+<body>
+<h2>Chat Test Client</h2>
+<div>
+    <label>Your User ID: <input type="text" id="senderId" value="1" /></label><br>
+    <label>Receiver ID: <input type="text" id="receiverId" value="2" /></label><br>
+    <button id="connectBtn">Connect</button><br><br>
+
+    <div id="chatBox" style="border:1px solid #ccc; width:400px; height:200px; overflow:auto;"></div><br>
+
+    <input type="text" id="msgInput" placeholder="Type message" style="width:300px;" />
+    <button id="sendBtn">Send</button>
+</div>
+
+<script>
+    let stompClient = null;
+
+    function setConnected(connected) {
+      document.getElementById('connectBtn').disabled = connected;
+      document.getElementById('sendBtn').disabled = !connected;
+    }
+
+    function connect() {
+      const senderId = document.getElementById('senderId').value;
+      const receiverId = document.getElementById('receiverId').value;
+
+      // Use SockJS to connect
+      const socket = new SockJS('ws://localhost:8888/chat-websocket');
+      stompClient = Stomp.over(socket);
+
+      stompClient.connect({}, function(frame) {
+        console.log('Connected: ' + frame);
+        setConnected(true);
+
+        // Subscribe to messages for this receiver
+        stompClient.subscribe('/topic/messages/' + receiverId, function (message) {
+          const msg = JSON.parse(message.body);
+          showMessage(msg);
+        });
+      });
+    }
+
+    function sendMessage() {
+      const senderId = document.getElementById('senderId').value;
+      const receiverId = document.getElementById('receiverId').value;
+      const content = document.getElementById('msgInput').value;
+
+      const payload = {
+        senderId: senderId,
+        receiverId: receiverId,
+        content: content
+      };
+
+      stompClient.send('/app/send', {}, JSON.stringify(payload));
+      document.getElementById('msgInput').value = '';
+    }
+
+    function showMessage(msg) {
+      const chatBox = document.getElementById('chatBox');
+      const line = document.createElement('div');
+      line.innerText = `${msg.senderId} → ${msg.receiverId}: ${msg.content}`;
+      chatBox.appendChild(line);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById('connectBtn').addEventListener('click', function() {
+      connect();
+    });
+    document.getElementById('sendBtn').addEventListener('click', function() {
+      sendMessage();
+    });
+
+    // Disable send button until connected
+    setConnected(false);
+</script>
+</body>
+</html>
